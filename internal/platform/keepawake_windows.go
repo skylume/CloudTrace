@@ -47,6 +47,14 @@ type powerReasonContext struct {
 // 失败时返回错误，由调用方决定是否继续：拿不到请求只意味着任务可能被睡眠
 // 打断，不该因此拒绝启动任务。
 func KeepAwake() (*Awake, error) {
+	// LazyProc.Call 在符号不存在时会 panic，而本包约定只返回错误；
+	// 这三个接口从 Win7 起都有，缺了说明系统异常，降级为「不阻止睡眠」即可。
+	for _, proc := range []*windows.LazyProc{procPowerCreateRequest, procPowerSetRequest, procPowerClearRequest} {
+		if err := proc.Find(); err != nil {
+			return nil, fmt.Errorf("platform: 当前系统缺少电源请求接口：%w", err)
+		}
+	}
+
 	reason, err := windows.UTF16PtrFromString("CloudTrace 正在扫描或测速")
 	if err != nil {
 		return nil, fmt.Errorf("platform: 构造电源请求理由失败：%w", err)

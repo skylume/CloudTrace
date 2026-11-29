@@ -79,3 +79,35 @@ func TestRunPrepareFailure(t *testing.T) {
 		t.Errorf("应打印启动失败，实际 %q", msg)
 	}
 }
+
+// 用法与参数错误的统一入口：-h / --help 打印用法并返回 0，--version 走 stdout，
+// 多余的位置参数与未定义的 flag 一样按用法错误返回 2。
+func TestRunUsageAndPositionalArgs(t *testing.T) {
+	cases := []struct {
+		name   string
+		args   []string
+		want   int
+		stream string
+		text   string
+	}{
+		{"短帮助", []string{"-h"}, 0, "stderr", "Usage of cloudtrace-panel"},
+		{"长帮助", []string{"--help"}, 0, "stderr", "Usage of cloudtrace-panel"},
+		{"版本走标准输出", []string{"--version"}, 0, "stdout", "cloudtrace " + version},
+		{"多余位置参数", []string{"多余"}, 2, "stderr", "未知参数"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errB bytes.Buffer
+			if got := run(tc.args, &out, &errB); got != tc.want {
+				t.Fatalf("%v 应返回 %d，实际 %d", tc.args, tc.want, got)
+			}
+			got := out.String()
+			if tc.stream == "stderr" {
+				got = errB.String()
+			}
+			if !strings.Contains(got, tc.text) {
+				t.Errorf("%s 应包含 %q，实际 %q", tc.stream, tc.text, got)
+			}
+		})
+	}
+}

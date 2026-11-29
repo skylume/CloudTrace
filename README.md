@@ -358,6 +358,16 @@ go test ./... -race -count=1 -timeout 600s
 cd web && npm ci && npm run typecheck && npm test
 ```
 
+Windows 本机没装 C 工具链时（`CGO_ENABLED=0`），`go test -race` 会直接报
+`-race requires cgo`。竞态检测由 CI 全量档执行；本地要跑需先装 MinGW，并在
+PowerShell 里设置（bash 的 `CGO_ENABLED=1 go test` 写法在 PowerShell 不认）：
+
+```powershell
+$env:CGO_ENABLED='1'
+$env:PATH='C:\ProgramData\mingw64\bin;'+$env:PATH
+go test ./... -race -count=1
+```
+
 CI（`.github/workflows/ci.yml`）分两档：push 到 main 跑轻量四步（`gofmt`、
 `go vet`、两个构建标签的编译、不带 `-race` 的 `go test`）；PR 与手动触发跑
 全量 `scripts/ci-check.ps1`，另加 `staticcheck`、`-race`、覆盖率门禁（按语句级

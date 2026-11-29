@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,6 +43,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+
+	// 面板没有位置参数。多写的部分多半是把路径直接甩在后面，明确报错比
+	// 悄悄忽略更能说明用法；与未定义的 flag 一样按用法错误退出 2。
+	if fs.NArg() > 0 {
+		fmt.Fprintln(stderr, "未知参数："+strings.Join(fs.Args(), " "))
+		fs.Usage()
 		return 2
 	}
 
