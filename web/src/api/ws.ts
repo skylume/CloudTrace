@@ -21,6 +21,12 @@ const RETRY_MAX_MS = 10_000
 /** 心跳间隔。服务端会主动 ping，这里再发一层是为了让连接状态可观测。 */
 const HEARTBEAT_MS = 30_000
 
+/**
+ * 探活超时。休眠唤醒后的半开连接上 readyState 仍是 OPEN、onclose 也不会来，
+ * 只有发一条命令、等不到回执时主动关闭，才能走既有的重连路径。
+ */
+const PROBE_TIMEOUT_MS = 2_000
+
 export interface WSClientOptions {
   /** 连接地址；默认按当前页面的协议与主机拼出来。 */
   url?: string
@@ -34,7 +40,26 @@ export class WSClient {
   private retry = 0
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private probeTimer: ReturnType<typeof setTimeout> | null = null
   private closedByUs = false
+
+  private readonly onVisible = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      this.probe()
+    }
+  }
+
+  private readonly onOnline = (): void => {
+    // 退避定时器还挂着时网络先回来了，没必要再等。
+    this.clearRetry()
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      // 半开连接正是 OPEN，connect 会直接返回，只能靠探活发现。
+      this.probe()
+      return
+    }
+    this.connect()
+  }
+
   private readonly url: string
   /**
    * 连接状态变化的回调。公开可写：接线层在构造之后才拿到 store，
@@ -54,6 +79,7 @@ export class WSClient {
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return
     }
+    this.watchNetwork()
     this.closedByUs = false
     this.setState('connecting', 0)
 
@@ -69,6 +95,8 @@ export class WSClient {
     }
 
     socket.onmessage = (event) => {
+      // 任何一条报文都说明连接还活着，先取消探活，非法报文也一样。
+      this.clearProbe()
       let envelope: Envelope
       try {
         envelope = JSON.parse(String(event.data)) as Envelope
@@ -81,6 +109,7 @@ export class WSClient {
 
     socket.onclose = () => {
       this.stopHeartbeat()
+      this.clearProbe()
       this.socket = null
       if (this.closedByUs) {
         this.setState('closed', 0)
@@ -99,8 +128,10 @@ export class WSClient {
   /** close 主动断开，不再重连。 */
   close(): void {
     this.closedByUs = true
+    this.unwatchNetwork()
     this.clearRetry()
     this.stopHeartbeat()
+    this.clearProbe()
     this.socket?.close()
     this.socket = null
     this.setState('closed', 0)
@@ -169,6 +200,43 @@ export class WSClient {
     if (this.heartbeatTimer !== null) {
       clearInterval(this.heartbeatTimer)
       this.heartbeatTimer = null
+    }
+  }
+
+  /**
+   * 监听回前台与网络恢复。
+   *
+   * connect 会被重连反复调用，先移除再添加，避免监听器随重连次数累积。
+   */
+  private watchNetwork(): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return
+    document.removeEventListener('visibilitychange', this.onVisible)
+    document.addEventListener('visibilitychange', this.onVisible)
+    window.removeEventListener('online', this.onOnline)
+    window.addEventListener('online', this.onOnline)
+  }
+
+  private unwatchNetwork(): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return
+    document.removeEventListener('visibilitychange', this.onVisible)
+    window.removeEventListener('online', this.onOnline)
+  }
+
+  /** probe 发一条 ping；超时没有回执就关掉连接，让 onclose 去重连。 */
+  private probe(): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return
+    this.send(CMD.ping)
+    this.clearProbe()
+    this.probeTimer = setTimeout(() => {
+      this.probeTimer = null
+      this.socket?.close()
+    }, PROBE_TIMEOUT_MS)
+  }
+
+  private clearProbe(): void {
+    if (this.probeTimer !== null) {
+      clearTimeout(this.probeTimer)
+      this.probeTimer = null
     }
   }
 

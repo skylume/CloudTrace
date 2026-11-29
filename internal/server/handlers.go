@@ -15,6 +15,7 @@ import (
 	"cloudtrace/internal/history"
 	"cloudtrace/internal/model"
 	"cloudtrace/internal/netx"
+	"cloudtrace/internal/platform"
 	"cloudtrace/internal/scan"
 	"cloudtrace/internal/source"
 	"cloudtrace/internal/speed"
@@ -310,9 +311,36 @@ func (s *server) runSpeedTask(runner *speed.Runner, params model.SpeedParams) ta
 	})
 }
 
+// awakeReleaser 是「任务期间不让系统睡眠」的请求句柄。
+type awakeReleaser interface {
+	Release()
+}
+
+// acquireAwake 取得电源请求。测试里替换成计数实现，避免真的去动系统电源。
+var acquireAwake = func() (awakeReleaser, error) {
+	awake, err := platform.KeepAwake()
+	if err != nil {
+		return nil, err
+	}
+	return awake, nil
+}
+
 // startTask 启动任务并把编排层的失败翻译成错误码。
+//
+// 电源请求包在任务体里而不是 Start 前后：ErrBusy 时根本不会执行任务体，
+// 也就不会取请求；任务体返回时存档已经完成，defer 释放的时机正好。
 func (s *server) startTask(phase string, runFn task.RunFunc) error {
-	err := s.svc.Tasks.Start(phase, runFn)
+	wrapped := func(rep task.Reporter) (task.Outcome, error) {
+		if awake, err := acquireAwake(); err != nil {
+			// 拿不到请求只意味着任务可能被睡眠打断，不该因此不跑。
+			s.logger.Warn("申请阻止系统睡眠失败，任务继续", "err", err)
+		} else {
+			defer awake.Release()
+		}
+		return runFn(rep)
+	}
+
+	err := s.svc.Tasks.Start(phase, wrapped)
 	switch {
 	case err == nil:
 		return nil

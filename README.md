@@ -278,6 +278,34 @@ Win7 的两个产物由社区维护的分支工具链编译。
 
 只绑回环地址（默认）时本机访问免鉴权，脚本直接读 `/latest` 即可。
 
+### 4. 长时间挂机时电脑会睡眠吗？
+
+扫描或测速进行期间，程序会向系统申请「不进入空闲睡眠」，任务结束就释放；屏幕
+照常熄灭，合盖或手动睡眠也不受影响。
+
+系统自己的睡眠超时仍会生效，长时间挂机前先关掉：
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change hibernate-timeout-ac 0
+```
+
+笔记本用电池时还要单独设 DC：
+
+```powershell
+powercfg /change standby-timeout-dc 0
+powercfg /change hibernate-timeout-dc 0
+```
+
+这一条不是可选项：DC 电源配合新式待机（Modern Standby）时，睡眠超时 5 分钟后
+系统会终止程序持有的 SystemRequired 请求，任务照样会停。
+
+网卡省电也建议关掉：设备管理器 → 网络适配器 → 属性 → 电源管理 → 取消「允许
+计算机关闭此设备以节约电源」，否则唤醒后可能连不上后端。
+
+真的进入睡眠时，唤醒后面板会自动重连并重新拉取全量状态；但任务本身停在挂起处，
+不会续跑——所以上面这些设置才是根治。
+
 ---
 
 ## 📂 目录结构
