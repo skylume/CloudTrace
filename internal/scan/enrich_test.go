@@ -33,7 +33,7 @@ func TestRunAppliesEnrichToEveryRecord(t *testing.T) {
 	var got []model.IPRecord
 	runner.SetOnDone(func(res model.TaskResult) { got = res.Records })
 
-	if _, err, _ := runScan(t, runner, context.Background()); err != nil {
+	if _, _, err := runScan(t, runner, context.Background()); err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
 
@@ -67,7 +67,7 @@ func TestRunWithoutEnrich(t *testing.T) {
 	var got []model.IPRecord
 	runner.SetOnDone(func(res model.TaskResult) { got = res.Records })
 
-	if _, err, _ := runScan(t, runner, context.Background()); err != nil {
+	if _, _, err := runScan(t, runner, context.Background()); err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
 	if len(got) != 2 {
@@ -97,7 +97,7 @@ func TestRunSurvivesEnrichPanic(t *testing.T) {
 	var got []model.IPRecord
 	runner.SetOnDone(func(res model.TaskResult) { got = res.Records })
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("补齐回调 panic 不该让整轮扫描失败：%v", err)
 	}
@@ -125,7 +125,7 @@ func TestRunWithoutTraceSurvivesEnrichPanic(t *testing.T) {
 	var got []model.IPRecord
 	runner.SetOnDone(func(res model.TaskResult) { got = res.Records })
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("补齐回调 panic 不该让整轮扫描失败：%v", err)
 	}

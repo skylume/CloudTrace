@@ -302,11 +302,11 @@ func newRunnerForTest(t *testing.T, params model.ScanParams, d *deps) *Runner {
 	return runner
 }
 
-func runScan(t *testing.T, runner *Runner, ctx context.Context) (int, error, *fakeReporter) {
+func runScan(t *testing.T, runner *Runner, ctx context.Context) (int, *fakeReporter, error) {
 	t.Helper()
 	rep := newFakeReporter(ctx)
 	count, err := runner.Run(rep)
-	return count, err, rep
+	return count, rep, err
 }
 
 func ipSet(records []model.IPRecord) map[string]bool {
@@ -328,7 +328,7 @@ func TestRunSkipsKnownAddresses(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("续测失败：%v", err)
 	}
@@ -361,7 +361,7 @@ func TestRunAllKnownReturnsCodedError(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	_, err, _ := runScan(t, runner, context.Background())
+	_, _, err := runScan(t, runner, context.Background())
 	var coded *CodedError
 	if !errors.As(err, &coded) || coded.Code != CodeAllSkipped {
 		t.Fatalf("错误 = %v，期望错误码 %s", err, CodeAllSkipped)
@@ -469,7 +469,7 @@ func TestRunTwoPhaseProbesCoarseThenFine(t *testing.T) {
 	}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -525,7 +525,7 @@ func TestRunSinglePhaseUsesPingTimes(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -546,7 +546,7 @@ func TestRunTwoPhaseSkipsFineWhenNothingPasses(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 900}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("无候选达标不该算失败，实际：%v", err)
 	}
@@ -582,7 +582,7 @@ func TestRunEmitsNearestWhenNothingPasses(t *testing.T) {
 	}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("无候选达标不该算失败，实际：%v", err)
 	}
@@ -623,7 +623,7 @@ func TestRunSkipsNearestWhenResultsExist(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -650,7 +650,7 @@ func TestRunFilterRunsBeforeProbing(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -704,7 +704,7 @@ func TestRunVerifyNodesDisabledMakesNoTraceRequests(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -731,7 +731,7 @@ func TestRunVerifyDropsInvalidNodes(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -758,7 +758,7 @@ func TestRunVerifyUnknownKeepsNodes(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -779,7 +779,7 @@ func TestRunVerifyErrorKeepsNodes(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -801,7 +801,7 @@ func TestRunFillsRegionFromTrace(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -837,7 +837,7 @@ func TestRunRegionFromHTTPingColoWhenTraceDisabled(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -864,7 +864,7 @@ func TestRunHTTPingThresholdScalesWithTLS(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 300}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -920,7 +920,7 @@ func TestRunProgressIsMonotoneAndFinishes(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10, unreachable: map[string]bool{"1.1.1.4": true}}}
 	runner := newRunnerForTest(t, params, d)
 
-	_, err, rep := runScan(t, runner, context.Background())
+	_, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -965,7 +965,7 @@ func TestRunEmitsResultsInChunks(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10}}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -998,7 +998,7 @@ func TestRunAbortKeepsPartialResults(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, ctx)
+	count, rep, err := runScan(t, runner, ctx)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("中止时 Run 应返回 context.Canceled，实际：%v", err)
 	}
@@ -1023,7 +1023,7 @@ func TestRunAbortStopsBothPhases(t *testing.T) {
 	d := &deps{prober: &fakeProber{fallback: 10, after: 2, onCall: func(int) { cancel() }}}
 	runner := newRunnerForTest(t, params, d)
 
-	_, err, _ := runScan(t, runner, ctx)
+	_, _, err := runScan(t, runner, ctx)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("中止时 Run 应返回 context.Canceled，实际：%v", err)
 	}
@@ -1093,7 +1093,7 @@ func TestRunPanicInProbeDoesNotCrash(t *testing.T) {
 		return probe.Result{Latency: 10, LatencyAvg: 10, LatencyMax: 10, Sent: times, Recv: times}, nil
 	}
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("单项异常不该让整次扫描失败，实际：%v", err)
 	}
@@ -1148,7 +1148,7 @@ func TestRunUsesInjectedRemoteSource(t *testing.T) {
 	}
 	runner := newRunnerForTest(t, params, d)
 
-	count, err, rep := runScan(t, runner, context.Background())
+	count, rep, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("Run 返回错误：%v", err)
 	}
@@ -1183,7 +1183,7 @@ func TestRunAbortDuringFinePhase(t *testing.T) {
 		return probe.Result{Latency: 10, LatencyAvg: 10, LatencyMax: 10, Sent: times, Recv: times}, nil
 	}
 
-	_, err, _ := runScan(t, runner, ctx)
+	_, _, err := runScan(t, runner, ctx)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("精扫阶段中止应返回 context.Canceled，实际：%v", err)
 	}
@@ -1244,7 +1244,7 @@ func TestRunPanicInVerifyDoesNotCrash(t *testing.T) {
 		return probe.CFResult{Verdict: probe.CFValid, Rounds: rounds}, nil
 	}
 
-	count, err, _ := runScan(t, runner, context.Background())
+	count, _, err := runScan(t, runner, context.Background())
 	if err != nil {
 		t.Fatalf("单项异常不该让整次扫描失败，实际：%v", err)
 	}

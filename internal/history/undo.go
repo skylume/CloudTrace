@@ -15,7 +15,6 @@ import (
 type pendingDelete struct {
 	entry HistoryIndexEntry
 	trash string
-	orig  string
 	timer *time.Timer
 }
 

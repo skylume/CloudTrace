@@ -39,7 +39,10 @@ func TestBreakerSuccessResetsStreak(t *testing.T) {
 	}
 
 	// 清零后重新计数：再连撞两次不该熔断。
-	if b.RateLimited() || b.RateLimited() {
+	// 分两次调用：短路求值会让第二次 RateLimited 不执行，测不到真实计数。
+	first := b.RateLimited()
+	second := b.RateLimited()
+	if first || second {
 		t.Error("清零后连撞两次不应熔断")
 	}
 	if b.Tripped() {

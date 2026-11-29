@@ -226,7 +226,7 @@ func (s *server) handleHistoryUndo(c *wsConn, data json.RawMessage) error {
 	if err := s.history().Restore(req.ID); err != nil {
 		return s.historyError(err)
 	}
-	c.sendEvent(cmdHistoryUndo, historyIDResp{ID: req.ID})
+	c.sendEvent(cmdHistoryUndo, historyIDResp(req))
 	return nil
 }
 

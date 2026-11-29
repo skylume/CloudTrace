@@ -22,11 +22,9 @@ var fixedNow = time.Date(2026, 10, 6, 15, 4, 5, 0, time.Local)
 // 中间态更是撞不上，而它恰恰是最需要被正确解读的一种。
 type fakeOptions struct {
 	resolveErr error
-	resolveFor time.Duration
 	addrs      []string
 
 	dialErr error
-	dialFor time.Duration
 
 	traceBody string
 	traceErr  error

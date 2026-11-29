@@ -297,9 +297,7 @@ func collectNodes(value any, out *[]model.IPRecord) {
 			*out = append(*out, record)
 		}
 	case string:
-		for _, record := range parseTextNodes(node) {
-			*out = append(*out, record)
-		}
+		*out = append(*out, parseTextNodes(node)...)
 	}
 }
 
