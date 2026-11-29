@@ -93,7 +93,7 @@ try {
     else {
         $staticcheck = Get-Command staticcheck -ErrorAction SilentlyContinue
         if ($null -eq $staticcheck) {
-            Write-Host '    未安装 staticcheck，已跳过（本地可 go install honnef.co/go/tools/cmd/staticcheck@2025.1.1）'
+            Write-Host '    未安装 staticcheck，已跳过（本地可 go install honnef.co/go/tools/cmd/staticcheck@2026.2.2）'
         }
         else {
             staticcheck @Packages
